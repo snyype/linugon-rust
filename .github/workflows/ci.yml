@@ -10,8 +10,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - run: rustup toolchain install stable --profile minimal --component clippy
       - run: scripts/check-comments.sh
+      - run: scripts/check-changelog.sh "$BASE"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
       - run: sh -n install.sh && shellcheck install.sh scripts/*.sh
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked

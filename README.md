@@ -5,6 +5,7 @@ PHP 8.2 to 8.5, Apache, Nginx, MySQL, Redis and Node.js, with a terminal dashboa
 No containers. Services run as your own user.
 
 Website: <https://snyype.github.io/linugon-rust/>
+and [changelog](https://snyype.github.io/linugon-rust/changelog.html)
 
 ## Install
 
@@ -130,9 +131,12 @@ Add `--purge` to delete those too.
 cargo test
 cargo clippy --all-targets
 scripts/check-comments.sh
+scripts/check-changelog.sh
 ```
 
-To release: update `version` in `Cargo.toml`, merge to `main`, then tag that commit.
+Every push must update `docs/changelog.html`; CI checks this.
+
+To release: update `version` in `Cargo.toml`, add its changelog entry, merge to `main`, then tag that commit.
 
 ```sh
 git tag v0.0.1 && git push origin v0.0.1

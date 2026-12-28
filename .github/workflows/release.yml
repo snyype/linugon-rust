@@ -18,6 +18,7 @@ jobs:
       - name: Tag is merged into main
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
       - run: scripts/check-comments.sh
+      - run: scripts/check-changelog.sh
       - run: cargo test --locked
 
   build:
@@ -56,6 +57,12 @@ jobs:
           path: dist
           merge-multiple: true
       - run: cd dist && sha256sum ./*.tar.gz | sed 's|\./||' > SHA256SUMS && cp ../install.sh .
-      - run: gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --generate-notes
+      - name: Publish, marking only the newest version latest
+        run: |
+          newest=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*/||' | sort -V | tail -1)
+          latest=false
+          if [ "$newest" = "$GITHUB_REF_NAME" ]; then latest=true; fi
+          notes="What's new: https://snyype.github.io/linugon-rust/changelog.html#$GITHUB_REF_NAME"
+          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --notes "$notes" --latest=$latest
         env:
           GH_TOKEN: ${{ github.token }}

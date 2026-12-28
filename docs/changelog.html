@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linugon changelog</title>
+<meta name="description" content="What changed in each version of Linugon.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231b4636'/%3E%3Crect x='11' y='5' width='10' height='22' rx='3' fill='%230c241b'/%3E%3Crect x='12' y='6' width='8' height='10' rx='2' fill='%23ffb81c'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root { --enamel: #d9e5dd; --ink: #0c241b; --soft: #3d5a4e; --panel: #1b4636; --amber: #ffb81c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--enamel); color: var(--ink); font: 400 1.0625rem/1.55 Archivo, system-ui, sans-serif; }
+.wrap { width: min(70rem, 100% - 2.5rem); margin-inline: auto; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+code { font: .9em ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace; }
+h1, h2, .home { font-stretch: 122%; letter-spacing: -.02em; line-height: 1.04; margin: 0; }
+h1 { font-size: clamp(2.3rem, 5.6vw, 4.1rem); font-weight: 750; padding: 2.5rem 0 1rem; }
+h2 { font-size: 1.7rem; font-weight: 750; }
+header { display: flex; justify-content: space-between; align-items: baseline; padding: 1.5rem 0; }
+.home { font-weight: 800; font-size: 1.2rem; text-decoration: none; }
+.lead { max-width: 62ch; margin: 0 0 2rem; color: var(--soft); font-size: 1.2rem; }
+article { display: grid; grid-template-columns: 14rem 1fr; gap: 1rem 3rem; padding: 2.2rem 0; border-top: 1px solid #b4c8bc; scroll-margin-top: 1rem; }
+article:target h2 { background: var(--amber); box-shadow: 0 0 0 .4rem var(--amber); border-radius: 2px; width: max-content; }
+time { display: block; margin-top: .7rem; color: var(--soft); }
+ul { margin: 0; padding-left: 1.2rem; max-width: 64ch; }
+li + li { margin-top: .5rem; }
+li::marker { color: var(--soft); }
+footer { background: var(--panel); color: #fff; padding: 2.5rem 0; margin-top: 3rem; }
+@media (max-width: 760px) { article { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <a class="home" href="./">Linugon</a>
+  <a href="https://github.com/snyype/linugon-rust">Source on GitHub</a>
+</header>
+<main class="wrap">
+  <h1>Changelog</h1>
+  <p class="lead">Run <code>linugon update</code> to get the newest version.</p>
+
+  <article id="v0.0.4">
+    <div><h2>0.0.4</h2><time datetime="2026-12-28">28 December 2026</time></div>
+    <ul>
+      <li>This changelog. <code>linugon update</code> now links to it.</li>
+      <li>Fixed <code>linugon update</code> failing with error 403 after many requests from the same network.</li>
+      <li>Fixed new installs sometimes getting an older version when several releases were built together.</li>
+    </ul>
+  </article>
+
+  <article id="v0.0.3">
+    <div><h2>0.0.3</h2><time datetime="2026-12-28">28 December 2026</time></div>
+    <ul>
+      <li>Add a site from the dashboard: press <code>tab</code>, pick a folder, then choose an address.</li>
+      <li>If your password is needed, the dashboard asks for it there. It goes to <code>sudo</code> and is not saved.</li>
+      <li>Choose between <code>.test</code>, <code>.localhost</code>, <code>.internal</code> and <code>.example</code>. A <code>.localhost</code> address needs no password.</li>
+      <li><code>.local</code> addresses are refused, because network discovery uses them and they often fail.</li>
+    </ul>
+  </article>
+
+  <article id="v0.0.2">
+    <div><h2>0.0.2</h2><time datetime="2026-12-28">28 December 2026</time></div>
+    <ul>
+      <li>Maintenance release.</li>
+    </ul>
+  </article>
+
+  <article id="v0.0.1">
+    <div><h2>0.0.1</h2><time datetime="2026-12-28">28 December 2026</time></div>
+    <ul>
+      <li>First release: Apache, Nginx, MySQL, Redis, PHP 8.2 to 8.5 and Node.js in one folder.</li>
+      <li>A dashboard to start and stop services, and commands for everything it does.</li>
+      <li>Local sites with <code>linugon add vhost</code>, each with its own PHP version if you like.</li>
+      <li>Switch versions with <code>linugon php-version</code> and <code>linugon node-version</code>.</li>
+      <li>An installer that asks which optional services you want.</li>
+    </ul>
+  </article>
+</main>
+<footer><div class="wrap"><a href="./">Back to Linugon</a></div></footer>
+</body>
+</html>

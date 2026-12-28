@@ -33,6 +33,19 @@ pub fn text(url: &str) -> Result<String> {
     Ok(String::from_utf8(out.stdout)?)
 }
 
+/// Where an address redirects to.
+pub fn redirect(url: &str) -> Result<String> {
+    let out = Command::new("curl")
+        .args(["-fsSI", "--proto", "=https", "--retry", "3", "--connect-timeout", "20"])
+        .args(["-o", "/dev/null", "-w", "%{redirect_url}", url])
+        .output()
+        .context("curl is required")?;
+    if !out.status.success() {
+        bail!("request failed: {url}\n{}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    Ok(String::from_utf8(out.stdout)?)
+}
+
 fn sha256(p: &Path) -> Result<String> {
     let mut f = File::open(p)?;
     let mut h = Sha256::new();

@@ -6,22 +6,23 @@ use std::os::unix::process::CommandExt;
 
 const REPO: &str = env!("CARGO_PKG_REPOSITORY");
 const VERSION: &str = env!("CARGO_PKG_VERSION");
+const CHANGELOG: &str = "https://snyype.github.io/linugon-rust/changelog.html";
 
 fn latest_tag() -> Result<String> {
-    let api = REPO.replace("https://github.com/", "https://api.github.com/repos/");
-    let body = fetch::text(&format!("{api}/releases/latest")).context("cannot look up the latest release")?;
-    let j: serde_json::Value = serde_json::from_str(&body)?;
-    Ok(j["tag_name"].as_str().context("the release has no tag")?.to_string())
+    // Avoids the rate-limited API.
+    let url = fetch::redirect(&format!("{REPO}/releases/latest")).context("cannot look up the latest release")?;
+    let tag = url.rsplit_once("/tag/").context("no release has been published yet")?.1;
+    Ok(tag.to_string())
 }
 
 pub fn run(services_only: bool, yes: bool) -> Result<()> {
     if services_only {
-        return services(yes);
+        return finish(yes);
     }
     let tag = latest_tag()?;
     if !install::newer(&tag, VERSION) {
         println!("linugon {VERSION} is the latest version");
-        return services(yes);
+        return finish(yes);
     }
     paths::ensure_layout()?;
     let name = format!("linugon-{}-linux.tar.gz", manifest::ARCH);
@@ -49,6 +50,12 @@ pub fn run(services_only: bool, yes: bool) -> Result<()> {
         cmd.arg("--yes");
     }
     Err(cmd.exec()).context("cannot start the new version")
+}
+
+fn finish(yes: bool) -> Result<()> {
+    let result = services(yes);
+    println!("\nWhat's new: {CHANGELOG}#v{VERSION}");
+    result
 }
 
 fn services(yes: bool) -> Result<()> {
