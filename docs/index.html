@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linugon: a local PHP stack for Linux</title>
+<meta name="description" content="PHP 8.2 to 8.5, Apache, Nginx, MySQL, Redis and Node on Linux, in one folder and one command.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231b4636'/%3E%3Crect x='11' y='5' width='10' height='22' rx='3' fill='%230c241b'/%3E%3Crect x='12' y='6' width='8' height='10' rx='2' fill='%23ffb81c'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --enamel: #d9e5dd;
+  --plate: #edf4ef;
+  --ink: #0c241b;
+  --soft: #3d5a4e;
+  --panel: #1b4636;
+  --well: #0f2e23;
+  --amber: #ffb81c;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--enamel);
+  color: var(--ink);
+  font: 400 1.0625rem/1.55 Archivo, system-ui, sans-serif;
+}
+.wrap { width: min(70rem, 100% - 2.5rem); margin-inline: auto; }
+a { color: inherit; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+code, pre { font-family: var(--mono); font-size: .9em; }
+h1, h2 { font-stretch: 122%; font-weight: 750; letter-spacing: -.02em; line-height: 1.04; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.3rem, 5.6vw, 4.1rem); }
+h2 { font-size: clamp(1.6rem, 3.2vw, 2.3rem); }
+p { max-width: 62ch; margin: 1rem 0 0; }
+
+.top { display: flex; justify-content: space-between; align-items: baseline; padding: 1.5rem 0; }
+.top strong { font-stretch: 122%; font-weight: 800; font-size: 1.2rem; }
+.hero { padding: 2.5rem 0 5rem; }
+.hero p { font-size: 1.2rem; color: var(--soft); }
+
+.copy { display: flex; margin: 2rem 0 0; background: var(--ink); color: #fff; border-radius: 6px; max-width: 60rem; }
+.copy code { flex: 1; min-width: 0; padding: 1rem 1.1rem; overflow-x: auto; white-space: nowrap; }
+.copy button {
+  border: 0; cursor: pointer; padding: 0 1.3rem; min-width: 6.2rem;
+  background: var(--amber); color: var(--ink); font: 650 1rem Archivo, sans-serif;
+  border-radius: 0 6px 6px 0;
+}
+.copy button:focus-visible { outline-color: #fff; outline-offset: -6px; }
+
+.panel { margin-top: 3.5rem; background: var(--panel); color: #fff; border-radius: 14px; padding: clamp(1rem, 3vw, 2rem); box-shadow: inset 0 0 0 2px #2d6450, 0 3px 0 #0c241b; }
+.breakers { display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(.5rem, 1.6vw, 1.25rem); }
+.breaker {
+  appearance: none; border: 0; cursor: pointer; color: inherit; font: inherit; text-align: center;
+  background: var(--well); border-radius: 8px; padding: 1.1rem .5rem 1rem;
+}
+.breaker:focus-visible, .main:focus-visible { outline-color: var(--amber); }
+.slot { display: block; width: 3.1rem; height: 6.4rem; margin: 0 auto .9rem; background: #06170f; border-radius: 7px; padding: .3rem; }
+.lever {
+  display: block; height: 52%; border-radius: 4px; background: #71877d; transform: translateY(92%);
+  transition: transform .16s cubic-bezier(.3, 1.5, .6, 1), background .16s;
+  box-shadow: inset 0 -.35rem 0 rgb(0 0 0 / .22);
+}
+[aria-checked=true] .lever { transform: none; background: var(--amber); }
+.breaker b { display: block; font-stretch: 112%; font-weight: 700; }
+.breaker small { color: #b9d0c5; font-size: .88rem; }
+.readout { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: space-between; align-items: center; margin-top: 1.4rem; }
+.readout output { font-family: var(--mono); font-size: .95rem; line-height: 1.6; min-height: 3.2em; white-space: pre-wrap; }
+.main { border: 2px solid var(--amber); background: none; color: #fff; border-radius: 6px; padding: .6rem 1.1rem; font: 650 1rem Archivo, sans-serif; cursor: pointer; }
+.main:hover { background: var(--amber); color: var(--ink); }
+
+section { padding: 4.5rem 0; }
+.pale { background: var(--plate); }
+.split { display: grid; grid-template-columns: 5fr 6fr; gap: 2rem 4rem; align-items: start; }
+.split > * { min-width: 0; }
+.term { margin: 0; background: var(--ink); color: #dcebe3; border-radius: 6px; padding: 1.2rem 1.3rem; overflow-x: auto; line-height: 1.75; }
+.term i { font-style: normal; color: #92b3a4; }
+.term b { font-weight: 600; color: var(--amber); }
+
+table { width: 100%; border-collapse: collapse; margin-top: 2rem; }
+th, td { text-align: left; padding: .8rem 1rem .8rem 0; border-bottom: 1px solid #b4c8bc; vertical-align: top; }
+thead th { font-weight: 500; color: var(--soft); }
+tbody th { font-weight: 700; white-space: nowrap; }
+
+dl { margin: 2rem 0 0; display: grid; grid-template-columns: max-content 1fr; gap: .7rem 2.5rem; }
+dt { font-family: var(--mono); font-size: .93rem; }
+dd { margin: 0; color: var(--soft); }
+footer { background: var(--panel); color: #fff; padding: 2.5rem 0; }
+footer p { margin: 0; }
+
+@media (max-width: 760px) {
+  .split { grid-template-columns: 1fr; }
+  section { padding: 3.2rem 0; }
+  .breakers { grid-template-columns: repeat(6, 1fr); }
+  .breaker { grid-column: span 2; }
+  .breaker:nth-child(n + 4) { grid-column: span 3; }
+  .slot { height: 4.8rem; }
+  dl { grid-template-columns: 1fr; gap: .1rem; }
+  dd { margin-bottom: .9rem; }
+  .scroll { overflow-x: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .lever { transition: none; }
+}
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <strong>Linugon</strong>
+  <a href="https://github.com/snyype/linugon-rust">Source on GitHub</a>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <h1>Your local PHP stack, one switch each</h1>
+    <p>PHP 8.2 to 8.5, Apache, Nginx, MySQL, Redis and Node on Linux. Everything lives in <code>~/linugon</code> and runs as your own user, without containers.</p>
+    <div class="copy">
+      <code id="cmd" tabindex="0">curl -fsSL https://raw.githubusercontent.com/snyype/linugon-rust/main/install.sh | sh</code>
+      <button type="button" id="copy">Copy</button>
+    </div>
+
+    <div class="panel" role="group" aria-label="Try the switches">
+      <div class="breakers">
+        <button class="breaker" role="switch" aria-checked="true" data-s="apache"><span class="slot"><span class="lever"></span></span><b>Apache</b><small>80, 8080</small></button>
+        <button class="breaker" role="switch" aria-checked="false" data-s="nginx"><span class="slot"><span class="lever"></span></span><b>Nginx</b><small>80, 8080</small></button>
+        <button class="breaker" role="switch" aria-checked="true" data-s="php"><span class="slot"><span class="lever"></span></span><b>PHP-FPM</b><small>socket</small></button>
+        <button class="breaker" role="switch" aria-checked="true" data-s="mysql"><span class="slot"><span class="lever"></span></span><b>MySQL</b><small>3306</small></button>
+        <button class="breaker" role="switch" aria-checked="false" data-s="redis"><span class="slot"><span class="lever"></span></span><b>Redis</b><small>6379</small></button>
+      </div>
+      <div class="readout">
+        <output id="out">Flip a switch to see its command.</output>
+        <button type="button" class="main" id="all">Stop all</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="pale">
+    <div class="wrap split">
+      <div>
+        <h2>Give a project its own address</h2>
+        <p>Point Linugon at a folder and pick a domain. It finds <code>public/</code> for Laravel and Symfony, sets up both web servers, and adds the domain to <code>/etc/hosts</code>.</p>
+        <p>Your password is asked for in the terminal, or in a desktop window with <code>--gui</code>.</p>
+      </div>
+<pre class="term"><b>linugon add vhost ~/code/shop shop.test</b>
+<i>✓ Added shop.test → ~/code/shop/public
+  http://shop.test</i>
+
+<b>linugon add vhost ~/code/old old.test --php 8.2</b>
+<i>✓ Added old.test → ~/code/old
+  http://old.test</i></pre>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap split">
+      <div>
+        <h2>Change versions without reinstalling</h2>
+        <p>Four PHP versions sit side by side. Switching changes your terminal and your sites together, and a site can stay on the version it needs.</p>
+        <p>Node works like nvm: ask for a version, and it is downloaded if you don’t have it.</p>
+      </div>
+<pre class="term"><b>linugon php-version 8.4</b>
+<i>PHP is now 8.4.23</i>
+
+<b>linugon node-version 21.3</b>
+<i>Node is now 21.3.0</i>
+
+<b>linugon node-version ls</b></pre>
+    </div>
+  </section>
+
+  <section class="pale">
+    <div class="wrap">
+      <h2>What gets installed</h2>
+      <p>The installer asks before adding anything optional. Each download is checked against a SHA-256 checksum.</p>
+      <div class="scroll">
+      <table>
+        <thead><tr><th scope="col">Service</th><th scope="col">Version</th><th scope="col">Installed</th><th scope="col">Source</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Apache</th><td>2.4</td><td>Always</td><td>Compiled on your machine</td></tr>
+          <tr><th scope="row">PHP</th><td>8.2, 8.3, 8.4, 8.5</td><td>Always</td><td>Prebuilt, or compiled from php.net</td></tr>
+          <tr><th scope="row">MySQL</th><td>8.4</td><td>Always</td><td>Official build</td></tr>
+          <tr><th scope="row">Nginx</th><td>1.30</td><td>If you choose it</td><td>Compiled on your machine</td></tr>
+          <tr><th scope="row">Redis</th><td>8.12</td><td>If you choose it</td><td>Compiled on your machine</td></tr>
+          <tr><th scope="row">Node.js</th><td>Current LTS and 20</td><td>If you choose it</td><td>Official build</td></tr>
+        </tbody>
+      </table>
+      </div>
+      <p>Runs on x86_64 and ARM64 distributions that use pacman, apt, dnf or zypper.</p>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Commands</h2>
+      <dl>
+        <dt>linugon</dt><dd>Open the dashboard</dd>
+        <dt>linugon start</dt><dd>Start everything; <code>stop</code> and <code>status</code> work the same way</dd>
+        <dt>linugon nginx start</dt><dd>Control one service: apache, nginx, php, mysql or redis</dd>
+        <dt>linugon mysql shell</dt><dd>Open the MySQL client</dd>
+        <dt>linugon vhosts</dt><dd>List your sites</dd>
+        <dt>linugon logs</dt><dd>Print the log folder; add <code>mysql -f</code> to follow a log</dd>
+        <dt>linugon install redis</dt><dd>Add a service later</dd>
+        <dt>linugon update</dt><dd>Update Linugon and its services</dd>
+        <dt>linugon uninstall</dt><dd>Remove optional services; the defaults are locked</dd>
+      </dl>
+    </div>
+  </section>
+</main>
+
+<footer><div class="wrap"><p>Read the <a href="https://github.com/snyype/linugon-rust#readme">full guide</a> or <a href="https://github.com/snyype/linugon-rust/issues">report a problem</a>.</p></div></footer>
+
+<script>
+const sw = Object.fromEntries([...document.querySelectorAll('.breaker')].map(b => [b.dataset.s, b]));
+const out = document.getElementById('out'), all = document.getElementById('all');
+const name = { apache: 'Apache', nginx: 'Nginx', php: 'PHP-FPM', mysql: 'MySQL', redis: 'Redis' };
+const isOn = s => sw[s].getAttribute('aria-checked') === 'true';
+const set = (s, on) => sw[s].setAttribute('aria-checked', on);
+let web = 'apache';
+const label = () => { all.textContent = Object.keys(sw).some(isOn) ? 'Stop all' : 'Start all'; };
+for (const s in sw) sw[s].onclick = () => {
+  const on = !isOn(s);
+  let note = '';
+  const other = { apache: 'nginx', nginx: 'apache' }[s];
+  if (on && other) {
+    web = s;
+    if (isOn(other)) { set(other, false); note = ` (stopped ${name[other]}, which uses the same ports)`; }
+  }
+  set(s, on);
+  out.textContent = `$ linugon ${s} ${on ? 'start' : 'stop'}\n${name[s]} ${on ? 'started' : 'stopped'}${note}`;
+  label();
+};
+all.onclick = () => {
+  const start = !Object.keys(sw).some(isOn);
+  for (const s in sw) set(s, start && (s === web || !['apache', 'nginx'].includes(s)));
+  out.textContent = `$ linugon ${start ? 'start' : 'stop'}`;
+  label();
+};
+const copy = document.getElementById('copy'), cmd = document.getElementById('cmd');
+copy.onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(cmd.textContent);
+    copy.textContent = 'Copied';
+  } catch {
+    getSelection().selectAllChildren(cmd);
+    copy.textContent = 'Press Ctrl+C';
+  }
+  setTimeout(() => { copy.textContent = 'Copy'; }, 2000);
+};
+</script>
+</body>
+</html>
