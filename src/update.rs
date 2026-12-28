@@ -52,6 +52,7 @@ pub fn run(services_only: bool, yes: bool) -> Result<()> {
 }
 
 fn services(yes: bool) -> Result<()> {
+    install::link_alias()?;
     let mut old = vec![];
     for s in Service::ALL {
         if s == Service::Php {

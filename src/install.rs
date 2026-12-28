@@ -390,6 +390,11 @@ pub fn apply(services: &[Service], build_php: bool) -> Result<()> {
     conf::write_all(&cfg)
 }
 
+/// Provide lg as a short name.
+pub fn link_alias() -> Result<()> {
+    paths::symlink("linugon", &paths::at("bin/lg"))
+}
+
 fn copy_self() -> Result<()> {
     let me = std::env::current_exe()?;
     let dest = paths::at("bin/linugon");
@@ -501,6 +506,7 @@ pub fn wizard(o: Options) -> Result<()> {
     services.extend(redis.then_some(Service::Redis));
     paths::ensure_layout()?;
     copy_self()?;
+    link_alias()?;
     write_env()?;
     welcome_page()?;
     apply(&services, build_php)?;
