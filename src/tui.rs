@@ -2,9 +2,11 @@
 
 use crate::config::Config;
 use crate::service::{self, Service, Status};
-use crate::{fetch, node, php};
+use crate::addsite::{Form, Reply};
+use crate::privilege::{Auth, WRONG_PASSWORD};
+use crate::{fetch, node, php, vhost};
 use anyhow::Result;
-use crossterm::event::{self, Event, KeyCode, KeyEventKind, KeyModifiers};
+use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::{Constraint, Flex, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style, Stylize};
 use ratatui::text::{Line, Span};
@@ -30,6 +32,7 @@ struct App {
     node: String,
     table: TableState,
     menu: Option<(Menu, Vec<String>, ListState)>,
+    form: Option<Form>,
     busy: Option<(String, Instant)>,
     message: Option<Outcome>,
     tx: Sender<Outcome>,
@@ -46,6 +49,7 @@ impl App {
             node: String::new(),
             table: TableState::default().with_selected(Some(0)),
             menu: None,
+            form: None,
             busy: None,
             message: None,
             tx,
@@ -108,12 +112,45 @@ impl App {
         }
     }
 
+    fn form_key(&mut self, k: KeyEvent) {
+        let Some(form) = &mut self.form else { return };
+        match form.key(k) {
+            Reply::Stay => {}
+            Reply::Close => self.form = None,
+            Reply::Submit => {
+                form.checking = true;
+                let auth = form.take_password().map(Auth::Password).unwrap_or(Auth::Cached);
+                let (path, domain) = (form.path.display().to_string(), form.domain());
+                self.spawn(format!("Adding {domain}"), move || vhost::add(&path, &domain, None, &auth));
+            }
+        }
+    }
+
+    /// Show a result, or retry the password.
+    fn finish(&mut self, outcome: Outcome) {
+        self.busy = None;
+        if let Some(form) = &mut self.form {
+            if form.checking && outcome.as_ref().is_err_and(|e| e == WRONG_PASSWORD) {
+                form.checking = false;
+                form.error = WRONG_PASSWORD.into();
+                return;
+            }
+            self.form = None;
+        }
+        self.message = Some(outcome);
+        self.refresh();
+    }
+
     /// Returns true to quit.
-    fn key(&mut self, code: KeyCode) -> bool {
-        match code {
+    fn key(&mut self, k: KeyEvent) -> bool {
+        if self.form.is_some() {
+            self.form_key(k);
+            return false;
+        }
+        match k.code {
             KeyCode::Up | KeyCode::Char('k') => self.step(false),
             KeyCode::Down | KeyCode::Char('j') => self.step(true),
-            _ if self.menu.is_some() => match code {
+            _ if self.menu.is_some() => match k.code {
                 KeyCode::Enter => {
                     let (m, items, s) = self.menu.take().unwrap();
                     let v = items[s.selected().unwrap_or(0)].clone();
@@ -126,6 +163,7 @@ impl App {
                 _ => {}
             },
             KeyCode::Char('q') | KeyCode::Esc => return true,
+            KeyCode::Tab if self.busy.is_none() => self.form = Some(Form::new()),
             KeyCode::Char('a') => self.all(true),
             KeyCode::Char('x') => self.all(false),
             KeyCode::Char('p') => self.open(Menu::Php),
@@ -224,13 +262,16 @@ fn draw(f: &mut Frame, a: &mut App) {
     draw_sites(f, a, sites);
     draw_status(f, a, status);
     let mut spans = vec![Span::raw(" ")];
-    for (k, d) in [("↑↓", "move"), ("enter", "start/stop"), ("r", "restart"), ("a", "start all"),
+    for (k, d) in [("↑↓", "move"), ("enter", "start/stop"), ("tab", "add site"), ("r", "restart"), ("a", "start all"),
         ("x", "stop all"), ("p", "php"), ("n", "node"), ("q", "quit")] {
         spans.push(k.cyan().bold());
         spans.push(format!(" {d}  ").dark_gray());
     }
     f.render_widget(Line::from(spans), keys);
     draw_menu(f, a);
+    if let Some(form) = &mut a.form {
+        form.draw(f, &a.cfg);
+    }
 }
 
 fn draw_table(f: &mut Frame, a: &mut App, area: Rect) {
@@ -286,8 +327,7 @@ fn draw_sites(f: &mut Frame, a: &App, area: Rect) {
         lines.push(l.into());
     }
     if lines.is_empty() {
-        lines.push("No sites yet. Add one with:".dark_gray().into());
-        lines.push("linugon add vhost <folder> <domain>".into());
+        lines.push("No sites yet. Press tab to add one.".dark_gray().into());
     }
     f.render_widget(Paragraph::new(lines).block(panel("Sites")), area);
 }
@@ -342,9 +382,7 @@ fn main_loop(term: &mut DefaultTerminal, a: &mut App) -> Result<()> {
     loop {
         term.draw(|f| draw(f, a))?;
         if let Ok(outcome) = a.rx.try_recv() {
-            a.busy = None;
-            a.message = Some(outcome);
-            a.refresh();
+            a.finish(outcome);
         }
         if last.elapsed() > Duration::from_secs(1) {
             a.refresh();
@@ -359,7 +397,7 @@ fn main_loop(term: &mut DefaultTerminal, a: &mut App) -> Result<()> {
         }
         let ctrl_c = k.code == KeyCode::Char('c') && k.modifiers.contains(KeyModifiers::CONTROL);
         // Let a running action finish first.
-        if (ctrl_c || a.key(k.code)) && a.busy.is_none() {
+        if (ctrl_c || a.key(k)) && a.busy.is_none() {
             return Ok(());
         }
     }

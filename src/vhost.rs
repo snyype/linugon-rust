@@ -1,6 +1,7 @@
 //! Virtual hosts, stored in etc/vhosts.toml.
 
-use crate::{config::Config, paths, php, privilege, service};
+use crate::privilege::{self, Auth};
+use crate::{config::Config, paths, php, service};
 use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -90,28 +91,55 @@ fn hosts_line(domain: &str) -> String {
     format!("127.0.0.1 {domain} # linugon")
 }
 
-fn add_to_hosts(domain: &str, gui: bool) -> Result<()> {
+/// Does /etc/hosts still need this domain?
+fn needs_hosts(domain: &str) -> Result<bool> {
     if domain.ends_with(".localhost") {
-        return Ok(()); // resolves to loopback by definition
+        return Ok(false);
     }
     let found = hosts_entries(&std::fs::read_to_string(HOSTS).unwrap_or_default(), domain);
     if found.iter().any(|ip| ip.starts_with("127.")) {
-        return Ok(());
+        return Ok(false);
     }
     if let Some(ip) = found.iter().find(|ip| *ip != "::1") {
         bail!("{HOSTS} already points {domain} at {ip}; remove that line first");
+    }
+    Ok(true)
+}
+
+fn add_to_hosts(domain: &str, auth: &Auth) -> Result<()> {
+    if !needs_hosts(domain)? {
+        return Ok(());
     }
     // The file may lack a newline.
     privilege::run(
         &format!("add {domain} to {HOSTS}"),
         r#"[ -z "$(tail -c1 /etc/hosts)" ] || echo >> /etc/hosts; printf '%s\n' "$1" >> /etc/hosts"#,
         &[&hosts_line(domain)],
-        gui,
+        auth,
     )
 }
 
+/// Check a new site; true needs root.
+pub fn check_new(path: &Path, domain: &str) -> Result<bool> {
+    let domain = check_domain(domain)?;
+    refuse_local(&domain)?;
+    document_root(path)?;
+    if let Some(v) = load()?.into_iter().find(|v| v.domain == domain) {
+        bail!("{domain} is already used by {}", paths::pretty(Path::new(&v.root)));
+    }
+    needs_hosts(&domain)
+}
+
+/// Network discovery owns .local names.
+fn refuse_local(domain: &str) -> Result<()> {
+    if domain.ends_with(".local") {
+        bail!(".local is used for network discovery and often fails; use .test or .localhost");
+    }
+    Ok(())
+}
+
 /// Remove only lines Linugon added.
-pub fn remove_from_hosts(domains: &[String], gui: bool) -> Result<()> {
+pub fn remove_from_hosts(domains: &[String], auth: &Auth) -> Result<()> {
     let text = std::fs::read_to_string(HOSTS).unwrap_or_default();
     let ours: Vec<String> = domains
         .iter()
@@ -126,17 +154,23 @@ pub fn remove_from_hosts(domains: &[String], gui: bool) -> Result<()> {
         &format!("remove {} from {HOSTS}", domains.join(", ")),
         r#"set -e; t=$(mktemp); trap 'rm -f "$t"' EXIT; printf '%s\n' "$@" > "$t.p"; grep -vxFf "$t.p" /etc/hosts > "$t"; rm -f "$t.p"; [ -s "$t" ]; cat "$t" > /etc/hosts"#,
         &ours.iter().map(String::as_str).collect::<Vec<_>>(),
-        gui,
+        auth,
     )
 }
 
-pub fn add(path: &str, domain: &str, php: Option<String>, gui: bool) -> Result<()> {
+/// Add or update a site.
+pub fn add(path: &str, domain: &str, php: Option<String>, auth: &Auth) -> Result<String> {
     let domain = check_domain(domain)?;
+    refuse_local(&domain)?;
     let root = document_root(&paths::expand(path))?;
     if let Some(b) = &php {
         if !php::installed().contains(b) {
             bail!("PHP {b} is not installed. Installed: {}", php::installed().join(", "));
         }
+    }
+    let silent = matches!(auth, Auth::Cached | Auth::Password(_));
+    if silent {
+        add_to_hosts(&domain, auth)?;
     }
     let before = load()?;
     let mut list = before.clone();
@@ -151,19 +185,21 @@ pub fn add(path: &str, domain: &str, php: Option<String>, gui: bool) -> Result<(
         let _ = service::reload_web();
         return Err(e.context("the site was not added"));
     }
-    println!("\x1b[32m✓\x1b[0m {verb} {domain} → {}", paths::pretty(Path::new(&root)));
-    if let Err(e) = add_to_hosts(&domain, gui) {
-        println!("\x1b[33m!\x1b[0m {e:#}\n  Add this line to {HOSTS} yourself:\n    127.0.0.1 {domain}");
+    let mut out = format!("{verb} {domain} → {}", paths::pretty(Path::new(&root)));
+    if !silent {
+        if let Err(e) = add_to_hosts(&domain, auth) {
+            out += &format!("\n  Warning: {e:#}\n  Add this line to {HOSTS} yourself:\n    127.0.0.1 {domain}");
+        }
     }
     let cfg = Config::load()?;
-    println!("  {}", service::site_url(&cfg, &domain));
+    out += &format!("\n  {}", service::site_url(&cfg, &domain));
     if cfg.web().pid().is_none() {
-        println!("  The web server is not running. Start it with: linugon start");
+        out += "\n  The web server is not running. Start it with: linugon start";
     }
-    Ok(())
+    Ok(out)
 }
 
-pub fn remove(domain: &str, gui: bool) -> Result<()> {
+pub fn remove(domain: &str, auth: &Auth) -> Result<()> {
     let domain = check_domain(domain)?;
     let mut list = load()?;
     let n = list.len();
@@ -174,7 +210,7 @@ pub fn remove(domain: &str, gui: bool) -> Result<()> {
     save(list)?;
     service::reload_web()?;
     println!("\x1b[32m✓\x1b[0m Removed {domain} (your project files were not touched)");
-    if let Err(e) = remove_from_hosts(&[domain], gui) {
+    if let Err(e) = remove_from_hosts(&[domain], auth) {
         println!("\x1b[33m!\x1b[0m {e:#}");
     }
     Ok(())
@@ -190,6 +226,13 @@ mod tests {
         for bad in ["", "a b", "x;y.test", "-a.test", "a..b", "localhost", "a.test\n", "$(id).test"] {
             assert_eq!(check_domain(bad).is_err(), bad != "a.test\n", "{bad:?}");
         }
+    }
+
+    #[test]
+    fn local_is_refused() {
+        assert!(refuse_local("app.local").is_err());
+        assert!(refuse_local("app.localhost").is_ok());
+        assert!(refuse_local("local.test").is_ok());
     }
 
     #[test]

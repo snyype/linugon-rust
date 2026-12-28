@@ -130,7 +130,7 @@ fn install_packages(build_php: bool) -> Result<()> {
         pkgs.extend(extra.split(' '));
     }
     println!("  Packages: {}", pkgs.join(" "));
-    privilege::run(&format!("install them with {tool}"), script, &pkgs, false)
+    privilege::run(&format!("install them with {tool}"), script, &pkgs, &privilege::Auth::Terminal)
 }
 
 fn ensure_deps(services: &[Service], build_php: bool) -> Result<()> {
@@ -353,7 +353,7 @@ fn allow_low_ports() -> Result<()> {
         "let the web servers use port 80",
         r#"for f in "$@"; do setcap cap_net_bind_service=+ep "$f" || exit 1; done"#,
         &bins.iter().map(String::as_str).collect::<Vec<_>>(),
-        false,
+        &privilege::Auth::Terminal,
     );
     if let Err(e) = r {
         println!("  \x1b[33m!\x1b[0m {e:#}\n    Sites will use port 8080. Retry with: linugon install");
@@ -625,7 +625,7 @@ fn uninstall_all(purge: bool, yes: bool) -> Result<()> {
         service::stop(s)?;
     }
     let domains: Vec<String> = vhost::load()?.into_iter().map(|v| v.domain).collect();
-    if let Err(e) = vhost::remove_from_hosts(&domains, false) {
+    if let Err(e) = vhost::remove_from_hosts(&domains, &privilege::Auth::Terminal) {
         println!("\x1b[33m!\x1b[0m {e:#}");
     }
     remove_from_path()?;

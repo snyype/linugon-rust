@@ -1,5 +1,6 @@
 //! Linugon command line.
 
+mod addsite;
 mod conf;
 mod config;
 mod fetch;
@@ -236,6 +237,10 @@ fn warn_shadowed(cmd: &str) {
     }
 }
 
+fn auth(gui: bool) -> privilege::Auth {
+    if gui { privilege::Auth::Window } else { privilege::Auth::Terminal }
+}
+
 fn php_version(version: Option<String>, build: bool) -> Result<()> {
     let version = version.filter(|v| v != "ls");
     let Some(v) = version else {
@@ -322,9 +327,9 @@ fn run(cli: Cli) -> Result<()> {
         },
         Cmd::Add { what: Add::Vhost { path, domain, php, gui } } => {
             let php = php.map(|p| php::parse_branch(&p).map(String::from)).transpose()?;
-            vhost::add(&path, &domain, php, gui)?
+            println!("\x1b[32m✓\x1b[0m {}", vhost::add(&path, &domain, php, &auth(gui))?);
         }
-        Cmd::Remove { what: Remove::Vhost { domain, gui } } => vhost::remove(&domain, gui)?,
+        Cmd::Remove { what: Remove::Vhost { domain, gui } } => vhost::remove(&domain, &auth(gui))?,
         Cmd::Vhosts => {
             let cfg = Config::load()?;
             let list = vhost::load()?;

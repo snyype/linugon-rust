@@ -1,6 +1,6 @@
 [package]
 name = "linugon"
-version = "0.0.2"
+version = "0.0.3"
 edition = "2021"
 description = "Self-contained PHP, Apache, Nginx, MySQL, Redis and Node dev stack for Linux"
 repository = "https://github.com/snyype/linugon-rust"

@@ -72,7 +72,11 @@ linugon --version            # or -v
 
 **Sites.** `add vhost` detects a `public/` folder (Laravel, Symfony), configures both
 Apache and Nginx, and adds the domain to `/etc/hosts`. It asks for your password in the
-terminal; add `--gui` for a desktop dialog.
+terminal; add `--gui` for a desktop dialog. In the dashboard, press `tab` to pick a
+folder and an address instead.
+
+Good endings are `.test`, `.localhost` (needs no password), `.internal` and `.example`.
+`.local` is refused because network discovery uses it.
 
 **Web servers.** Apache and Nginx share ports 80 and 8080, so only one runs at a time.
 `linugon start` starts the one you used last. If port 80 was not allowed, sites use 8080.
