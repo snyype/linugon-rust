@@ -1,6 +1,6 @@
 //! Generated service configuration.
 
-use crate::{config::Config, paths, service::Service, vhost::{self, Vhost}};
+use crate::{config::Config, mysql, paths, service::Service, vhost::{self, Vhost}};
 use anyhow::Result;
 use std::ffi::CString;
 use std::os::unix::ffi::OsStrExt;
@@ -253,8 +253,8 @@ fn mysql(cfg: &Config) -> Result<()> {
     let text = format!(
         r#"{HEADER}
 [mysqld]
-basedir={root}/bin/mysql
-datadir={root}/data/mysql
+basedir={base}
+datadir={data}
 tmpdir={root}/tmp
 socket={root}/run/mysql.sock
 pid-file={root}/run/mysql.pid
@@ -268,6 +268,8 @@ socket={root}/run/mysql.sock
 
 !includedir {root}/etc/mysql/custom
 "#,
+        base = mysql::dir(&cfg.mysql_version).display(),
+        data = mysql::data(&cfg.mysql_version).display(),
         listen = cfg.listen,
         port = cfg.mysql_port
     );

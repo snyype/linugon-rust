@@ -1,6 +1,6 @@
 //! Service control; returns messages, never prints.
 
-use crate::{conf, config::Config, fetch, paths, php, vhost};
+use crate::{conf, config::Config, fetch, mysql, paths, php, vhost};
 use anyhow::{bail, Result};
 use std::fs::{self, File};
 use std::net::{SocketAddr, TcpStream};
@@ -61,7 +61,14 @@ impl Service {
         if self == Service::Php {
             return php::current().and_then(|b| php::version(&b));
         }
-        marker(&paths::at("bin").join(self.key()))
+        marker(&self.dir())
+    }
+    /// Where the selected version is installed.
+    pub fn dir(self) -> PathBuf {
+        match self {
+            Service::Mysql => mysql::dir(&mysql::current()),
+            _ => paths::at("bin").join(self.key()),
+        }
     }
     pub fn installed(self) -> bool {
         self.version().is_some()
@@ -171,6 +178,12 @@ fn proc_info(pid: i32) -> (Option<Duration>, u64) {
 fn port_busy(port: u16) -> bool {
     let a = SocketAddr::from(([127, 0, 0, 1], port));
     TcpStream::connect_timeout(&a, Duration::from_millis(300)).is_ok()
+}
+
+/// Wait until a dying process releases ports.
+pub fn wait_ports_free(svc: Service, cfg: &Config) {
+    let ports = svc.ports(cfg);
+    wait(20, || !ports.iter().any(|p| port_busy(*p)));
 }
 
 fn wait(limit: u64, mut ok: impl FnMut() -> bool) -> bool {
@@ -309,7 +322,7 @@ pub fn start(svc: Service) -> Result<String> {
     }
 
     conf::write_all(&cfg)?;
-    let bin = paths::at("bin").join(svc.key());
+    let bin = svc.dir();
     let etc = paths::at("etc").join(svc.key());
     let s = |p: PathBuf| p.display().to_string();
     let (program, args) = match svc {

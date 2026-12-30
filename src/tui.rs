@@ -4,7 +4,7 @@ use crate::config::Config;
 use crate::service::{self, Service, Status};
 use crate::addsite::{Form, Reply};
 use crate::privilege::{Auth, WRONG_PASSWORD};
-use crate::{fetch, node, php, vhost};
+use crate::{fetch, mysql, node, php, vhost};
 use anyhow::Result;
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::{Constraint, Flex, Layout, Rect};
@@ -23,6 +23,7 @@ type Outcome = Result<String, String>;
 enum Menu {
     Php,
     Node,
+    Mysql,
 }
 
 struct App {
@@ -95,6 +96,7 @@ impl App {
         let (items, cur) = match m {
             Menu::Php => (php::installed(), &self.php),
             Menu::Node => (node::installed_names(), &self.node),
+            Menu::Mysql => (mysql::installed(), &self.cfg.mysql_version),
         };
         if items.is_empty() {
             self.message = Some(Err("No versions are installed".into()));
@@ -157,6 +159,7 @@ impl App {
                     self.spawn(format!("Switching to {v}"), move || match m {
                         Menu::Php => php::switch(&v),
                         Menu::Node => node::switch(&v),
+                        Menu::Mysql => mysql::switch(&v),
                     });
                 }
                 KeyCode::Esc | KeyCode::Char('q') => self.menu = None,
@@ -168,6 +171,7 @@ impl App {
             KeyCode::Char('x') => self.all(false),
             KeyCode::Char('p') => self.open(Menu::Php),
             KeyCode::Char('n') => self.open(Menu::Node),
+            KeyCode::Char('m') => self.open(Menu::Mysql),
             KeyCode::Enter | KeyCode::Char(' ') => {
                 let (s, st) = self.selected();
                 if st.pid.is_some() {
@@ -263,7 +267,7 @@ fn draw(f: &mut Frame, a: &mut App) {
     draw_status(f, a, status);
     let mut spans = vec![Span::raw(" ")];
     for (k, d) in [("↑↓", "move"), ("enter", "start/stop"), ("tab", "add site"), ("r", "restart"), ("a", "start all"),
-        ("x", "stop all"), ("p", "php"), ("n", "node"), ("q", "quit")] {
+        ("x", "stop all"), ("p", "php"), ("n", "node"), ("m", "mysql"), ("q", "quit")] {
         spans.push(k.cyan().bold());
         spans.push(format!(" {d}  ").dark_gray());
     }
@@ -358,7 +362,11 @@ fn indent(s: &str) -> String {
 
 fn draw_menu(f: &mut Frame, a: &mut App) {
     let Some((m, items, state)) = &mut a.menu else { return };
-    let title = if *m == Menu::Php { "PHP version" } else { "Node version" };
+    let title = match m {
+        Menu::Php => "PHP version",
+        Menu::Node => "Node version",
+        Menu::Mysql => "MySQL version",
+    };
     let [col] = Layout::horizontal([Constraint::Length(28)]).flex(Flex::Center).areas(f.area());
     let [area] = Layout::vertical([Constraint::Length(items.len() as u16 + 2)]).flex(Flex::Center).areas(col);
     f.render_widget(Clear, area);

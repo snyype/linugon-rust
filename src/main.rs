@@ -6,6 +6,7 @@ mod config;
 mod fetch;
 mod install;
 mod manifest;
+mod mysql;
 mod node;
 mod paths;
 mod php;
@@ -29,7 +30,7 @@ use std::process::Command;
     version,
     disable_version_flag = true,
     about = "Local PHP, Apache, Nginx, MySQL, Redis and Node stack",
-    after_help = "Run linugon with no command to open the dashboard.\n\nExamples:\n  linugon start\n  linugon add vhost ~/code/my-app my-app.test\n  linugon php-version 8.4\n  linugon node-version 21.3\n  linugon nginx start"
+    after_help = "Run linugon with no command to open the dashboard.\n\nExamples:\n  linugon start\n  linugon add vhost ~/code/my-app my-app.test\n  linugon php-version 8.4\n  linugon node-version 21.3\n  linugon mysql-version 9.7\n  linugon nginx start"
 )]
 struct Cli {
     /// Show the version
@@ -70,6 +71,11 @@ enum Cmd {
     /// Switch Node version, installing it if needed
     NodeVersion {
         /// 20, 21.3, lts, latest, ls or ls-remote
+        version: Option<String>,
+    },
+    /// Switch MySQL version, installing it if needed
+    MysqlVersion {
+        /// 8.4, 9.7 or ls
         version: Option<String>,
     },
     /// Add a site
@@ -269,6 +275,19 @@ fn php_version(version: Option<String>, build: bool) -> Result<()> {
     Ok(())
 }
 
+fn mysql_version(version: Option<String>) -> Result<()> {
+    let Some(v) = version.filter(|v| v != "ls") else {
+        println!("{}", mysql::list());
+        return Ok(());
+    };
+    let b = mysql::parse_branch(&v)?;
+    if mysql::version(b).is_none() {
+        install::mysql_version(b)?;
+    }
+    println!("{}", mysql::switch(b)?);
+    Ok(())
+}
+
 fn logs(service: Option<Service>, follow: bool) -> Result<()> {
     let Some(s) = service else {
         println!("{}", paths::logs().display());
@@ -312,7 +331,7 @@ fn run(cli: Cli) -> Result<()> {
             MysqlAction::Status => control(Service::Mysql, Action::Status)?,
             MysqlAction::Shell { args } => {
                 let conf = format!("--defaults-file={}", paths::at("etc/mysql/my.cnf").display());
-                let e = Command::new(paths::at("bin/mysql/bin/mysql")).args([&conf, "-uroot"]).args(args).exec();
+                let e = Command::new(Service::Mysql.dir().join("bin/mysql")).args([&conf, "-uroot"]).args(args).exec();
                 return Err(e).context("cannot open the MySQL client");
             }
         },
@@ -325,6 +344,7 @@ fn run(cli: Cli) -> Result<()> {
                 warn_shadowed("node");
             }
         },
+        Cmd::MysqlVersion { version } => mysql_version(version)?,
         Cmd::Add { what: Add::Vhost { path, domain, php, gui } } => {
             let php = php.map(|p| php::parse_branch(&p).map(String::from)).transpose()?;
             println!("\x1b[32m✓\x1b[0m {}", vhost::add(&path, &domain, php, &auth(gui))?);

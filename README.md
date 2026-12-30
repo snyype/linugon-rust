@@ -19,7 +19,7 @@ The installer asks which services you want:
 |---|---|---|
 | Apache 2.4 | required | compiled on your machine |
 | PHP 8.2, 8.3, 8.4, 8.5 | required | prebuilt, or compiled from php.net |
-| MySQL 8.4 | required | official build |
+| MySQL 8.4 | required | official build; 9.7 with `linugon mysql-version 9.7` |
 | Nginx | optional | compiled on your machine |
 | Redis | optional | compiled on your machine |
 | Node.js (current LTS and v20) | optional | official build |
@@ -60,6 +60,8 @@ linugon php-version ls
 linugon php-version 8.4 --build
 linugon node-version 21.3    # switch, installing if needed
 linugon node-version ls      # or ls-remote
+linugon mysql-version 9.7    # switch, installing if needed
+linugon mysql-version ls
 
 linugon logs                 # log folder
 linugon logs mysql -f        # follow one log
@@ -83,14 +85,28 @@ Good endings are `.test`, `.localhost` (needs no password), `.internal` and `.ex
 `linugon start` starts the one you used last. If port 80 was not allowed, sites use 8080.
 
 **MySQL.** User `root` with no password, reachable only from this computer.
+One version runs at a time, on the same port and socket. Each version has its own
+databases, because MySQL cannot open data again in an older version once a newer one has
+upgraded it. A new version starts empty; to copy a database into it:
+
+```sh
+linugon mysql-version 8.4 && linugon mysql start
+~/linugon/bin/mysql/bin/mysqldump --defaults-file=$HOME/linugon/etc/mysql/my.cnf -uroot \
+  --routines --triggers --events --databases my_app > my_app.sql
+linugon mysql-version 9.7
+linugon mysql shell < my_app.sql
+```
+
+Settings in `etc/mysql/custom/` apply to every version. Put them under `[mysqld-8.4]` or
+`[mysqld-9.7]` instead of `[mysqld]` for one version only.
 
 ## Folders
 
 ```
 ~/linugon/
-  bin/      linugon, apache, nginx, mysql, redis, php/php-8.x, node/node-x.y.z
+  bin/      linugon, apache, nginx, mysql (8.4), mysql-9.7, redis, php/php-8.x, node/node-x.y.z
   etc/      settings
-  data/     mysql, redis
+  data/     mysql (8.4), mysql-9.7, redis
   logs/     one folder per service
   run/      sockets and PID files
   www/      http://localhost
@@ -103,7 +119,7 @@ listen on `run/mysql.sock` and `run/redis.sock`.
 
 | File | For |
 |---|---|
-| `etc/linugon.toml` | ports, listen address, default web server |
+| `etc/linugon.toml` | ports, listen address, default web server, MySQL version |
 | `etc/php/php-8.x/php.ini`, `php-fpm.conf` | PHP |
 | `etc/apache/custom/*.conf`, `etc/nginx/custom/*.conf` | the whole web server |
 | `etc/apache/custom/DOMAIN.inc`, `etc/nginx/custom/DOMAIN.inc` | one site |

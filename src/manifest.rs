@@ -33,21 +33,48 @@ pub const REDIS: Archive = Archive {
     sha256: "4e8d8d5d9922eff2357a1c091bf1dc88438c3cded5dd1a826b38d0a8dd667c00",
 };
 
-pub const MYSQL_VERSION: &str = "8.4.13";
-pub fn mysql() -> Option<Archive> {
-    match ARCH {
-        "x86_64" => Some(Archive {
-            url: "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-linux-glibc2.28-x86_64-minimal.tar.xz",
-            sha256: "5dfbb764f731df40ef9e4f5d69aed32bdac8ba1af20bd96b7d40a942d83d4ed2",
-        }),
+pub const MYSQL_DEFAULT: &str = "8.4";
+
+pub struct MysqlBuild {
+    pub branch: &'static str,
+    pub version: &'static str,
+    x86_64: &'static str,
+    aarch64: &'static str,
+}
+
+impl MysqlBuild {
+    pub fn url(&self) -> String {
         // Oracle publishes no "minimal" archive for ARM.
-        "aarch64" => Some(Archive {
-            url: "https://cdn.mysql.com/Downloads/MySQL-8.4/mysql-8.4.13-linux-glibc2.28-aarch64.tar.xz",
-            sha256: "6531bb50f64c986a2abdab6b647cbd553e8740b3e5d3867f5415e33568879fc9",
-        }),
-        _ => None,
+        let kind = if ARCH == "x86_64" { "-minimal" } else { "" };
+        format!(
+            "https://cdn.mysql.com/Downloads/MySQL-{}/mysql-{}-linux-glibc2.28-{ARCH}{kind}.tar.xz",
+            self.branch, self.version
+        )
+    }
+    pub fn sha256(&self) -> Option<&'static str> {
+        match ARCH {
+            "x86_64" => Some(self.x86_64),
+            "aarch64" => Some(self.aarch64),
+            _ => None,
+        }
     }
 }
+
+/// Official MySQL long-term releases, oldest first.
+pub const MYSQL: [MysqlBuild; 2] = [
+    MysqlBuild {
+        branch: "8.4",
+        version: "8.4.13",
+        x86_64: "5dfbb764f731df40ef9e4f5d69aed32bdac8ba1af20bd96b7d40a942d83d4ed2",
+        aarch64: "6531bb50f64c986a2abdab6b647cbd553e8740b3e5d3867f5415e33568879fc9",
+    },
+    MysqlBuild {
+        branch: "9.7",
+        version: "9.7.4.1",
+        x86_64: "ff0efe8e5eb17d9f1b59efcac34bb6037c98244e32d61624d1b4eb20f9ea676c",
+        aarch64: "4b0a499acb6bc7761ad507f92ea3b0e2d0e2872c23a284f9e8a8586911f9315a",
+    },
+];
 
 /// Supported PHP branches, oldest first.
 pub const PHP_BRANCHES: [&str; 4] = ["8.2", "8.3", "8.4", "8.5"];

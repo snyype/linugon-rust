@@ -183,7 +183,7 @@ footer p { margin: 0; }
         <tbody>
           <tr><th scope="row">Apache</th><td>2.4</td><td>Always</td><td>Compiled on your machine</td></tr>
           <tr><th scope="row">PHP</th><td>8.2, 8.3, 8.4, 8.5</td><td>Always</td><td>Prebuilt, or compiled from php.net</td></tr>
-          <tr><th scope="row">MySQL</th><td>8.4</td><td>Always</td><td>Official build</td></tr>
+          <tr><th scope="row">MySQL</th><td>8.4, 9.7</td><td>8.4 always, 9.7 when you switch to it</td><td>Official build</td></tr>
           <tr><th scope="row">Nginx</th><td>1.30</td><td>If you choose it</td><td>Compiled on your machine</td></tr>
           <tr><th scope="row">Redis</th><td>8.12</td><td>If you choose it</td><td>Compiled on your machine</td></tr>
           <tr><th scope="row">Node.js</th><td>Current LTS and 20</td><td>If you choose it</td><td>Official build</td></tr>
@@ -202,6 +202,7 @@ footer p { margin: 0; }
         <dt>linugon start</dt><dd>Start everything; <code>stop</code> and <code>status</code> work the same way</dd>
         <dt>linugon nginx start</dt><dd>Control one service: apache, nginx, php, mysql or redis</dd>
         <dt>linugon mysql shell</dt><dd>Open the MySQL client</dd>
+        <dt>linugon mysql-version 9.7</dt><dd>Switch MySQL version; each has its own databases</dd>
         <dt>linugon vhosts</dt><dd>List your sites</dd>
         <dt>linugon logs</dt><dd>Print the log folder; add <code>mysql -f</code> to follow a log</dd>
         <dt>linugon install redis</dt><dd>Add a service later</dd>

@@ -2,7 +2,7 @@
 
 use crate::picker::{self, Item};
 use crate::service::{self, Service};
-use crate::{conf, config::Config, fetch, manifest, node, paths, php, privilege, vhost};
+use crate::{conf, config::Config, fetch, manifest, mysql, node, paths, php, privilege, vhost};
 use anyhow::{bail, Context, Result};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -229,42 +229,72 @@ fn mysql_libs(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn mysql() -> Result<()> {
-    let a = manifest::mysql().context("MySQL has no build for this CPU")?;
-    let archive = fetch::download(a.url, a.sha256)?;
+/// Install a version, keeping any existing databases.
+pub fn mysql_branch(branch: &str) -> Result<()> {
+    let b = mysql::build(branch)?;
+    let (dir, data) = (mysql::dir(branch), mysql::data(branch));
+    let sha = b.sha256().context("MySQL has no build for this CPU")?;
+    let archive = fetch::download(&b.url(), sha)?;
     let stage = paths::at("tmp/mysql-stage");
-    let pb = fetch::spinner("Unpacking MySQL");
+    let pb = fetch::spinner(format!("Unpacking MySQL {}", b.version));
     fetch::unpack(&archive, &stage, 1)?;
     mysql_libs(&stage)?;
-    php::replace(&stage, &paths::at("bin/mysql"))?;
+    php::replace(&stage, &dir)?;
     pb.finish_and_clear();
 
     conf::write_all(&Config::load()?)?;
-    let data = paths::at("data/mysql");
     if data.read_dir().is_ok_and(|mut d| d.next().is_some()) {
         println!("  Keeping the databases in {}", paths::pretty(&data));
-        return Ok(());
+    } else {
+        mysql_data(&dir, &data)?;
     }
-    paths::mkdir(&data)?;
-    let log = paths::at("logs/build/mysql.log");
+    std::fs::write(dir.join(".linugon-version"), b.version)?;
+    println!("  \x1b[32m✓\x1b[0m MySQL {}", b.version);
+    Ok(())
+}
+
+/// Create empty databases in an empty folder.
+fn mysql_data(dir: &Path, data: &Path) -> Result<()> {
+    paths::mkdir(data)?;
     let r = fetch::step(
         "Creating the MySQL data directory",
         paths::root(),
-        &log,
-        &paths::at("bin/mysql/bin/mysqld").display().to_string(),
+        &paths::at("logs/build/mysql.log"),
+        &dir.join("bin/mysqld").display().to_string(),
+        // my.cnf may describe another, running version.
         &[
             &format!("--defaults-file={}", paths::at("etc/mysql/my.cnf").display()),
+            &format!("--basedir={}", dir.display()),
+            &format!("--datadir={}", data.display()),
+            &format!("--pid-file={}", paths::at("tmp/mysql-init.pid").display()),
             "--initialize-insecure",
         ],
     );
+    if r.is_err() {
+        // Half-made databases would look like real ones.
+        let _ = std::fs::remove_dir_all(data);
+    }
     r.with_context(|| format!("details: {}", fetch::tail(&Service::Mysql.main_log(), 8)))
+}
+
+/// Update installed versions and the selected one.
+fn install_mysql() -> Result<()> {
+    let cur = mysql::current();
+    for b in &manifest::MYSQL {
+        match mysql::version(b.branch) {
+            Some(v) if v == b.version => println!("  \x1b[32m✓\x1b[0m MySQL {v} is up to date"),
+            None if b.branch != cur => {}
+            _ => mysql_branch(b.branch)?,
+        }
+    }
+    Ok(())
 }
 
 pub fn target_version(svc: Service) -> &'static str {
     match svc {
         Service::Apache => manifest::APACHE_VERSION,
         Service::Nginx => manifest::NGINX_VERSION,
-        Service::Mysql => manifest::MYSQL_VERSION,
+        Service::Mysql => mysql::build(&mysql::current()).map_or("", |b| b.version),
         Service::Redis => manifest::REDIS_VERSION,
         Service::Php => manifest::PHP_DEFAULT,
     }
@@ -304,6 +334,14 @@ pub fn build_php_now(branch: &str) -> Result<()> {
     php_branch(branch, true)
 }
 
+/// Install one MySQL version beside the others.
+pub fn mysql_version(branch: &str) -> Result<()> {
+    refuse_root()?;
+    paths::ensure_layout()?;
+    ensure_deps(&[Service::Mysql], false)?;
+    mysql_branch(branch)
+}
+
 /// Is version a newer than b?
 pub fn newer(a: &str, b: &str) -> bool {
     let n = |s: &str| -> Vec<u64> { s.trim_start_matches('v').split('.').map(|p| p.parse().unwrap_or(0)).collect() };
@@ -314,6 +352,9 @@ pub fn install_service(svc: Service, build_php: bool) -> Result<()> {
     if svc == Service::Php {
         return install_php(build_php);
     }
+    if svc == Service::Mysql {
+        return install_mysql();
+    }
     let want = target_version(svc);
     if svc.version().as_deref() == Some(want) {
         println!("  \x1b[32m✓\x1b[0m {} {want} is up to date", svc.name());
@@ -322,9 +363,8 @@ pub fn install_service(svc: Service, build_php: bool) -> Result<()> {
     match svc {
         Service::Apache => apache()?,
         Service::Nginx => nginx()?,
-        Service::Mysql => mysql()?,
         Service::Redis => redis()?,
-        Service::Php => unreachable!(),
+        Service::Php | Service::Mysql => unreachable!(),
     }
     mark(svc, want)?;
     println!("  \x1b[32m✓\x1b[0m {} {want}", svc.name());

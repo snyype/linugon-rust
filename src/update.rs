@@ -1,6 +1,6 @@
 //! Updating linugon and its services.
 
-use crate::{fetch, install, manifest, paths, php, picker, service::Service};
+use crate::{fetch, install, manifest, mysql, paths, php, picker, service::Service};
 use anyhow::{bail, Context, Result};
 use std::os::unix::process::CommandExt;
 
@@ -66,6 +66,13 @@ fn services(yes: bool) -> Result<()> {
             for b in manifest::PHP {
                 if let Some(v) = php::version(b.branch).filter(|v| install::newer(b.version, v)) {
                     println!("  PHP {v} → {}", b.version);
+                    old.push(s);
+                }
+            }
+        } else if s == Service::Mysql {
+            for b in &manifest::MYSQL {
+                if let Some(v) = mysql::version(b.branch).filter(|v| install::newer(b.version, v)) {
+                    println!("  MySQL {v} → {}", b.version);
                     old.push(s);
                 }
             }
